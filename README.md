@@ -16,7 +16,7 @@ against one PostgreSQL**. NestJS, GraphQL (code-first), Prisma, PostgreSQL, Dock
 The functional scenario (wallet with accounts, holds and a transaction history) follows the public task
 [template-319](https://github.com/hopeinframeworks/template-319). The schema, code, tests, demo data and documentation here are my own.
 
-**Public demo:** not hosted yet. Run it locally in two commands (below); `/demo` is served by the same stack.
+**Public demo:** not hosted yet. Run it locally in two commands (below), or deploy a free read-only copy yourself (see "Deploy a free public demo"). `/demo` is served by the same stack.
 
 ## Run it
 
@@ -210,6 +210,17 @@ I also removed the row lock and the `CHECK` constraints once to make sure the co
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs type check, lint, format check, unit tests and build, then starts the full Compose stack
 (two replicas) and runs the integration suite and `npm run race`.
+
+## Deploy a free public demo
+
+The repository contains a Render blueprint ([`render.yaml`](render.yaml)): one **read-only** replica on Render's free web plan.
+Render allows one free PostgreSQL per workspace, so the database comes from a free external provider such as [Neon](https://neon.com).
+
+1. Create a free Neon project and copy the **direct** connection string (turn off "Pooled connection"). Migrations take a PostgreSQL advisory lock, which a transaction pooler does not support. It must end in `?sslmode=require`.
+2. In Render choose **New → Blueprint**, pick this repository, and paste the connection string as `DATABASE_URL` when asked.
+3. Render builds the image and starts it. The start command applies migrations, loads the (idempotent) seed, then starts the server. Open `/demo`.
+
+Free tiers have limits: the Render service sleeps after 15 minutes without traffic and the first request after that takes about a minute; Neon's free compute also suspends when idle. `READ_ONLY=true` makes every mutation return `READ_ONLY_MODE`, which is what you want for a public page that has no login.
 
 ## Public demo and replicas
 

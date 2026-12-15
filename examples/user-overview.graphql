@@ -1,0 +1,30 @@
+query UserOverview {
+  user(name: "Marta Lindgren") {
+    name
+    accounts {
+      id
+      label
+      currency
+      balance
+      held
+      available
+      transactions(limit: 3) {
+        id
+        type
+        status
+        direction
+        amount
+        createdAt
+      }
+    }
+    monthlyStats(currency: "USD") {
+      month
+      currency
+      income
+      expense
+      refunds
+      net
+      operations
+    }
+  }
+}

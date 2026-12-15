@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Types, lint, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:unit
+      - run: npm run build
+
+  integration:
+    name: Integration tests (PostgreSQL, two replicas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start the stack (db, migrate, seed, two replicas, nginx)
+        run: docker compose up --build -d --wait
+      - name: Both replicas answer, migrations and seed ran once
+        run: |
+          curl -fsS http://127.0.0.1:4101/health
+          curl -fsS http://127.0.0.1:4102/health
+          docker compose logs migrate seed
+      - name: Re-running migrate and seed changes nothing
+        run: |
+          docker compose run --rm migrate 2>&1 | tee migrate.log
+          grep -q "No pending migrations to apply" migrate.log
+          docker compose run --rm seed 2>&1 | tee seed.log
+          grep -q "0 operations applied, 28 already present" seed.log
+      - run: npm run test:integration
+      - name: Concurrent withdrawal across the two replicas
+        run: npm run race
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

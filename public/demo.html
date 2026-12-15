@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wallet GraphQL demo</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #ffffff;
+        --text: #1b2330;
+        --muted: #5d6b7e;
+        --line: #dfe3ea;
+        --accent: #1d5fd1;
+        --good: #137a46;
+        --bad: #b3261e;
+        --hold: #8a5a00;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #11161d;
+          --card: #1a212b;
+          --text: #e7ebf1;
+          --muted: #9aa7b8;
+          --line: #2b3542;
+          --accent: #6ea2ff;
+          --good: #52c68a;
+          --bad: #ff8a80;
+          --hold: #f0b44d;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+      h1 { font-size: 1.5rem; margin: 0 0 4px; }
+      h2 { font-size: 1.05rem; margin: 28px 0 10px; }
+      p.lead { margin: 0 0 16px; color: var(--muted); }
+      .bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 16px 0; }
+      label { font-weight: 600; margin-right: 8px; }
+      select { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; text-align: left; font: inherit; color: inherit; width: 100%; }
+      button.card { cursor: pointer; }
+      button.card[aria-pressed="true"] { outline: 2px solid var(--accent); }
+      .card .name { font-weight: 600; }
+      .card .cur { color: var(--muted); font-size: .85rem; }
+      .card .big { font-size: 1.5rem; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+      .card dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: .9rem; color: var(--muted); }
+      .card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+      .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+      table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+      th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+      th { color: var(--muted); font-weight: 600; }
+      tr:last-child td { border-bottom: 0; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .in { color: var(--good); }
+      .out { color: var(--bad); }
+      .HELD { color: var(--hold); }
+      .FAILED { color: var(--muted); text-decoration: line-through; }
+      pre { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow-x: auto; font-size: .85rem; }
+      a { color: var(--accent); }
+      .error { color: var(--bad); }
+      .note { color: var(--muted); font-size: .9rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Wallet GraphQL demo</h1>
+      <p class="lead">Fictional users and accounts. Balance counts completed money only; available also subtracts funds on hold.</p>
+
+      <div class="bar">
+        <div><label for="user">Demo user</label><select id="user"></select></div>
+        <span class="badge" id="mode">connecting…</span>
+        <span class="badge" id="replica"></span>
+      </div>
+
+      <div id="error" class="error" role="alert"></div>
+
+      <h2>Accounts</h2>
+      <div class="grid" id="accounts"></div>
+
+      <h2 id="history-title">History</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When (UTC)</th><th>Type</th><th>Status</th><th class="num">Amount</th><th>Direction</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+
+      <h2>Monthly statistics by currency</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Month (UTC)</th><th>Currency</th><th class="num">Income</th><th class="num">Expense</th><th class="num">Refunds</th><th class="num">Net</th><th class="num">Operations</th></tr>
+          </thead>
+          <tbody id="stats"></tbody>
+        </table>
+      </div>
+      <p class="note">Transfers between a user's own accounts are not income or expense. Months are cut in UTC.</p>
+
+      <h2>The query behind this page</h2>
+      <p>
+        <a href="/demo/example-query">Example GraphQL query</a> ·
+        <a href="/graphql">GraphQL explorer</a> ·
+        <a href="https://github.com/Oleg4311/wallet-graphql">Source on GitHub</a>
+      </p>
+      <pre id="curl"></pre>
+      <p class="note" id="readonly-note"></p>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const QUERY = `query Demo($name: String!) {
+        user(name: $name) {
+          name
+          accounts {
+            id label currency balance held available
+            transactions(limit: 15) { id type status direction amount createdAt }
+          }
+          monthlyStats { month currency income expense refunds net operations }
+        }
+      }`;
+      let current = null;
+      let selectedAccount = null;
+
+      async function gql(query, variables) {
+        const response = await fetch('/graphql', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ query, variables }),
+        });
+        $('replica').textContent = 'served by replica: ' + (response.headers.get('x-replica-id') || '?');
+        const body = await response.json();
+        if (body.errors) throw new Error(body.errors.map((e) => e.message).join('; '));
+        return body.data;
+      }
+
+      function cell(row, text, className) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (className) td.className = className;
+        row.appendChild(td);
+      }
+
+      function renderAccounts(user) {
+        const box = $('accounts');
+        box.replaceChildren();
+        for (const account of user.accounts) {
+          const button = document.createElement('button');
+          button.className = 'card';
+          button.type = 'button';
+          button.setAttribute('aria-pressed', String(account.id === selectedAccount));
+          button.addEventListener('click', () => { selectedAccount = account.id; render(); });
+
+          const head = document.createElement('div');
+          const name = document.createElement('span'); name.className = 'name'; name.textContent = account.label;
+          const cur = document.createElement('span'); cur.className = 'cur'; cur.textContent = '  ' + account.currency + ' · #' + account.id;
+          head.append(name, cur);
+          const big = document.createElement('div'); big.className = 'big'; big.textContent = account.available;
+          const caption = document.createElement('div'); caption.className = 'cur'; caption.textContent = 'available';
+          const dl = document.createElement('dl');
+          for (const [label, value] of [['balance', account.balance], ['on hold', account.held]]) {
+            const dt = document.createElement('dt'); dt.textContent = label;
+            const dd = document.createElement('dd'); dd.textContent = value;
+            dl.append(dt, dd);
+          }
+          button.append(head, big, caption, dl);
+          box.appendChild(button);
+        }
+      }
+
+      function renderHistory(user) {
+        const account = user.accounts.find((a) => a.id === selectedAccount);
+        $('history-title').textContent = account ? 'History: ' + account.label + ' (' + account.currency + ')' : 'History';
+        const body = $('history');
+        body.replaceChildren();
+        for (const t of account ? account.transactions : []) {
+          const row = document.createElement('tr');
+          cell(row, t.createdAt.replace('T', ' ').replace('Z', ''));
+          cell(row, t.type.toLowerCase());
+          cell(row, t.status.toLowerCase(), t.status);
+          cell(row, (t.direction === 'IN' ? '+' : '−') + t.amount, 'num ' + (t.direction === 'IN' ? 'in' : 'out'));
+          cell(row, t.direction === 'IN' ? 'in' : 'out');
+          body.appendChild(row);
+        }
+      }
+
+      function renderStats(user) {
+        const body = $('stats');
+        body.replaceChildren();
+        for (const s of user.monthlyStats) {
+          const row = document.createElement('tr');
+          cell(row, s.month); cell(row, s.currency);
+          cell(row, s.income, 'num'); cell(row, s.expense, 'num'); cell(row, s.refunds, 'num'); cell(row, s.net, 'num'); cell(row, String(s.operations), 'num');
+          body.appendChild(row);
+        }
+      }
+
+      function render() {
+        if (!current) return;
+        renderAccounts(current); renderHistory(current); renderStats(current);
+      }
+
+      async function load(name) {
+        $('error').textContent = '';
+        try {
+          const data = await gql(QUERY, { name });
+          current = data.user;
+          if (!current) throw new Error('No such user: ' + name);
+          if (!current.accounts.some((a) => a.id === selectedAccount)) selectedAccount = current.accounts[0] && current.accounts[0].id;
+          render();
+          $('curl').textContent =
+            "curl -s " + location.origin + "/graphql \\\n  -H 'content-type: application/json' \\\n  -d '" +
+            JSON.stringify({ query: 'query($n:String!){ user(name:$n){ accounts { label currency balance available } } }', variables: { n: name } }) + "'";
+        } catch (error) {
+          $('error').textContent = error.message;
+        }
+      }
+
+      async function start() {
+        try {
+          const health = await (await fetch('/health')).json();
+          $('mode').textContent = health.readOnly ? 'public demo: read-only' : 'local: mutations enabled';
+          $('readonly-note').textContent = health.readOnly
+            ? 'Mutations are switched off on this public page. To try deposits, withdrawals and transfers, run the project locally (see the README).'
+            : 'Mutations are enabled. Examples are in the README and the examples/ folder.';
+          const data = await gql('{ users { name } }');
+          const select = $('user');
+          for (const u of data.users) { const option = document.createElement('option'); option.value = u.name; option.textContent = u.name; select.appendChild(option); }
+          select.addEventListener('change', () => load(select.value));
+          if (data.users.length) await load(data.users[0].name); else $('error').textContent = 'No demo data yet. Run the seed.';
+        } catch (error) {
+          $('mode').textContent = 'unavailable';
+          $('error').textContent = error.message;
+        }
+      }
+      start();
+    </script>
+  </body>
+</html>

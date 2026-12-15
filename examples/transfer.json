@@ -1,0 +1,11 @@
+{
+  "query": "mutation ($input: TransferInput!) { transfer(input: $input) { replayed transaction { id type status amount currency accountFromId accountToId } } }",
+  "variables": {
+    "input": {
+      "fromAccountId": "1",
+      "toAccountId": "2",
+      "amount": "100.00",
+      "idempotencyKey": "example-transfer-1"
+    }
+  }
+}

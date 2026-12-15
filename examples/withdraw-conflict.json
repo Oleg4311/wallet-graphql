@@ -1,0 +1,4 @@
+{
+  "query": "mutation ($input: AccountAmountInput!) { withdraw(input: $input) { replayed transaction { id type status amount currency } } }",
+  "variables": { "input": { "accountId": "1", "amount": "81.00", "idempotencyKey": "example-withdraw-1" } }
+}

@@ -1,0 +1,3 @@
+{
+  "query": "{ user(name: \"Marta Lindgren\") { name accounts { id label currency balance held available } monthlyStats(currency: \"USD\") { month income expense refunds net } } }"
+}

@@ -1,0 +1,22 @@
+# Free public demo: one read-only replica on Render's free web plan, PostgreSQL elsewhere.
+#
+# Render allows a single free PostgreSQL per workspace, so the database is not declared here. Create a free one
+# (for example on Neon, direct connection, not the pooled one) and give Render its connection string when it asks.
+# Details: README, section "Deploy a free public demo".
+services:
+  - type: web
+    name: wallet-graphql
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    # The free plan has no pre-deploy step, so migrations and the (idempotent) seed run before the server starts.
+    # With one replica nothing can race; with several replicas run them as a separate one-shot step instead.
+    dockerCommand: sh -c "npx prisma migrate deploy && node dist/seed/seed.js && node dist/main.js"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: READ_ONLY
+        value: 'true'
+      - key: REPLICA_ID
+        value: render-1

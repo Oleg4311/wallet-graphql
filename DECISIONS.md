@@ -111,7 +111,7 @@ Read-only mode lives in the mutation resolver, before the domain is called, and 
 ## Public demo
 
 The hosted page, if there is one, runs with `READ_ONLY=true`: the data is fictional and mutations return `READ_ONLY_MODE`. This API has no authentication, so open mutations on the internet would let anyone rewrite the ledger.
-A free single-service host runs one replica. The two-replica behaviour is demonstrated locally and in CI, where Compose starts both, and the tests assert that the competing requests really were served by different replicas.
+A free single-service host runs one replica. On Render's free plan there is no pre-deploy step, so the start command runs `prisma migrate deploy` and the idempotent seed before the server; that is safe with one replica, and with several the one-shot migrate step shown in `docker-compose.yml` is the right shape. Render's single free PostgreSQL per workspace is not used for this repository; the blueprint expects a connection string for any free external PostgreSQL. The two-replica behaviour is demonstrated locally and in CI, where Compose starts both, and the tests assert that the competing requests really were served by different replicas.
 
 ## Dependencies
 

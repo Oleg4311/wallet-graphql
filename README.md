@@ -16,7 +16,7 @@ against one PostgreSQL**. NestJS, GraphQL (code-first), Prisma, PostgreSQL, Dock
 The functional scenario (wallet with accounts, holds and a transaction history) follows the public task
 [template-319](https://github.com/hopeinframeworks/template-319). The schema, code, tests, demo data and documentation here are my own.
 
-**Public demo:** not hosted yet. Run it locally in two commands (below), or deploy a free read-only copy yourself (see "Deploy a free public demo"). `/demo` is served by the same stack.
+**Public demo:** https://wallet-graphql.onrender.com/demo (read-only, one replica, free hosting: the first request after idle takes about a minute). Mutations and the two-replica setup run locally (below) and in CI.
 
 ## Run it
 
@@ -224,7 +224,7 @@ Free tiers have limits: the Render service sleeps after 15 minutes without traff
 
 ## Public demo and replicas
 
-When this is hosted, the public page is read-only (`READ_ONLY=true` makes every mutation return `READ_ONLY_MODE`) and, on a free single-service host, runs a single replica.
+The public page is read-only (`READ_ONLY=true` makes every mutation return `READ_ONLY_MODE`) and, on a free single-service host, runs a single replica.
 Two replicas are shown locally (`docker compose up`) and in CI, as above. Details in [DECISIONS.md](DECISIONS.md#public-demo).
 
 ## Limits

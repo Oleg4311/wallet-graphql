@@ -30,6 +30,7 @@ COPY package.json ./
 COPY prisma ./prisma
 COPY public ./public
 COPY examples ./examples
+COPY scripts/render-start.sh ./scripts/render-start.sh
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

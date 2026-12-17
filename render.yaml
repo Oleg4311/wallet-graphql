@@ -12,7 +12,8 @@ services:
     healthCheckPath: /health
     # The free plan has no pre-deploy step, so migrations and the (idempotent) seed run before the server starts.
     # With one replica nothing can race; with several replicas run them as a separate one-shot step instead.
-    dockerCommand: sh -c "npx prisma migrate deploy && node dist/seed/seed.js && node dist/main.js"
+    # A script instead of an inline "sh -c" string: Render does not run dockerCommand through a shell.
+    dockerCommand: sh scripts/render-start.sh
     envVars:
       - key: DATABASE_URL
         sync: false
